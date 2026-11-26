@@ -168,7 +168,42 @@ export function Header() {
   const location = useLocation();
   const mac = useMac();
   const scrolled = useScrolled();
+  const navRef = useRef<HTMLElement>(null);
+  const navLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [bubble, setBubble] = useState<{ x: number; width: number; animate: boolean } | null>(null);
+
   useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    const measure = (animateOnChange: boolean) => {
+      const navEl = navRef.current;
+      if (!navEl) return;
+      const activeEl = NAV.map((n) => navLinkRefs.current[n.to]).find(
+        (el) => el?.getAttribute('aria-current') === 'page',
+      );
+      if (!activeEl) {
+        setBubble(null);
+        return;
+      }
+      const navRect = navEl.getBoundingClientRect();
+      const activeRect = activeEl.getBoundingClientRect();
+      if (navRect.width === 0 || activeRect.width === 0) return;
+      const x = activeRect.left - navRect.left;
+      const width = activeRect.width;
+      setBubble((prev) => ({
+        x,
+        width,
+        animate: animateOnChange && prev !== null,
+      }));
+    };
+
+    measure(true);
+
+    const onResize = () => measure(false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [location.pathname]);
+
   const isAdmin = location.pathname.startsWith('/redaksi');
 
   return (
@@ -182,15 +217,37 @@ export function Header() {
         <Link to="/" aria-label="Sampai Mana — beranda" className="shrink-0 rounded-lg">
           <Wordmark />
         </Link>
-        <nav className="ml-4 hidden items-center gap-1 md:flex xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2" aria-label="Utama">
+        <nav
+          ref={navRef}
+          className="relative ml-4 hidden items-center gap-1 md:flex xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2"
+          aria-label="Utama"
+        >
+          {bubble && (
+            <span
+              aria-hidden="true"
+              style={{
+                width: `${bubble.width}px`,
+                transform: `translateX(${bubble.x}px)`,
+              }}
+              className={cx(
+                'pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-raised shadow-pill ring-1 ring-line',
+                bubble.animate
+                  ? 'transition-[transform,width] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+                  : 'transition-none',
+              )}
+            />
+          )}
           {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
+              ref={(el) => {
+                navLinkRefs.current[n.to] = el;
+              }}
               className={({ isActive }) =>
                 cx(
-                  'rounded-full px-3.5 py-2 text-sm transition-colors',
-                  isActive ? 'bg-raised font-medium text-ink shadow-pill ring-1 ring-line' : 'text-muted hover:text-ink',
+                  'relative z-10 rounded-full px-3.5 py-2 text-sm transition-colors',
+                  isActive ? 'font-medium text-ink' : 'text-muted hover:text-ink',
                 )
               }
             >
