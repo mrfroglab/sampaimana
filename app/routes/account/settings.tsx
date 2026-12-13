@@ -82,8 +82,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
             <Checkbox
               name="emailNotifications"
               defaultChecked={user.emailNotifications}
-              label="Kirim email saat kasus yang saya ikuti berubah"
-              hint="Notifikasi di situs tetap muncul meskipun email dimatikan."
+              label="Aktifkan notifikasi untuk kasus yang saya ikuti"
+              hint="Notifikasi saat ini hanya muncul di situs; email belum tersedia."
             />
           </div>
         </div>

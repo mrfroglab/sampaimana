@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import type { Route } from './+types/login';
 import { seo } from '~/lib/seo';
-import { safeNext } from '~/lib/format';
-import { ApiError, login, loginSecondFactor } from '~/lib/session';
+import { ROLE_LABEL, safeNext } from '~/lib/format';
+import { ApiError, demoSwitch, login, loginSecondFactor } from '~/lib/session';
 import { useAuthConfig } from '~/lib/authConfig';
+import type { Role } from '~/lib/types';
 import { AuthShell } from '~/components/AuthShell';
-import { Alert, Button, Field, Input } from '~/components/ui';
+import { Alert, Badge, Button, Field, Input } from '~/components/ui';
 
 export const meta: Route.MetaFunction = () => seo({ title: 'Masuk', path: '/masuk', noindex: true });
 
@@ -16,12 +18,26 @@ export default function Login() {
   const config = useAuthConfig();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [demoRoleBusy, setDemoRoleBusy] = useState<Role | null>(null);
   const [mfaTicket, setMfaTicket] = useState<string | null>(null);
   const [useRecovery, setUseRecovery] = useState(false);
   const next = safeNext(params.get('next'));
 
   const fail = (err: unknown) =>
     setError(err instanceof ApiError ? err.message : 'Tidak dapat masuk. Periksa koneksi Anda.');
+
+  const quickDemoLogin = async (role: Role, landingPath: string) => {
+    setDemoRoleBusy(role);
+    setError(null);
+    try {
+      await demoSwitch(role);
+      navigate(params.get('next') ? next : landingPath, { replace: true });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setDemoRoleBusy(null);
+    }
+  };
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -106,10 +122,49 @@ export default function Login() {
 
   return (
     <AuthShell
-      kicker="Masuk"
-      title="Selamat datang kembali"
-      aside={<>Ikuti kasus yang Anda pedulikan. Kami kabari setiap kali ada perkembangan.</>}
+      kicker={config?.demoMode ? 'Mode Demo' : 'Masuk'}
+      title={config?.demoMode ? 'Pilih peran untuk mencoba' : 'Selamat datang kembali'}
+      aside={
+        config?.demoMode ? (
+          <>Masuk satu klik sebagai Super Admin, Editor, Peninjau, atau Kontributor tanpa mengetik kata sandi.</>
+        ) : (
+          <>Ikuti kasus yang Anda pedulikan. Kami kabari setiap kali ada perkembangan.</>
+        )
+      }
     >
+      {config?.demoMode && config.demoAccounts.length > 0 && (
+        <div className="mb-6 space-y-2 border-b border-line pb-6">
+          <p className="kicker">Masuk instan</p>
+          <div className="grid gap-2">
+            {config.demoAccounts.map((acc) => {
+              const loading = demoRoleBusy === acc.role;
+              return (
+                <button
+                  key={acc.role}
+                  type="button"
+                  disabled={busy || demoRoleBusy !== null}
+                  onClick={() => quickDemoLogin(acc.role, acc.landingPath)}
+                  className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-alt px-3.5 py-3 text-left transition-colors hover:border-line-strong hover:bg-raised disabled:opacity-60"
+                >
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-ink">{acc.name}</span>
+                      <Badge tone="neutral">{ROLE_LABEL[acc.role]}</Badge>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted">{acc.description}</span>
+                  </span>
+                  {loading ? (
+                    <Loader2 className="size-4 shrink-0 animate-spin text-muted" />
+                  ) : (
+                    <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p className="pt-1 text-xs text-muted">Atau masuk manual dengan email dan kata sandi di bawah.</p>
+        </div>
+      )}
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
         <Field label="Email" htmlFor="email">

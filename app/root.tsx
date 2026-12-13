@@ -13,6 +13,7 @@ import {
 import type { Route } from './+types/root';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import { DemoControls } from './components/DemoControls';
 import { ToastProvider, buttonClass } from './components/ui';
 import { EmbedError } from './components/embed';
 import { ensureSession } from './lib/session';
@@ -94,6 +95,7 @@ export default function App() {
         <Outlet />
       </main>
       {!tool && <Footer />}
+      <DemoControls />
     </ToastProvider>
   );
 }

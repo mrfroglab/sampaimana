@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { Bell, LogOut, Menu, Moon, Newspaper, Search, Send, Settings, Star, Sun, X } from 'lucide-react';
 import { Wordmark } from './Logo';
 import { CommandMenu, openCommandMenu } from './CommandMenu';
-import { buttonClass } from './ui';
+import { Badge, buttonClass, useToast } from './ui';
+import { useAuthConfig } from '~/lib/authConfig';
 import { cx, isStaff, ROLE_LABEL } from '~/lib/format';
-import { api, logout, useSession } from '~/lib/session';
+import { api, demoSwitch, logout, useSession } from '~/lib/session';
 
 const NAV = [
   { to: '/kasus', label: 'Kasus' },
@@ -70,10 +71,14 @@ const iconBtn = buttonClass('ghost', 'icon', 'text-muted hover:text-ink');
 
 function AccountMenu() {
   const { user } = useSession();
+  const config = useAuthConfig();
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const revalidator = useRevalidator();
+  const push = useToast();
   useEffect(() => setOpen(false), [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -134,6 +139,48 @@ function AccountMenu() {
               </MenuLink>
             )}
           </div>
+          {config?.demoMode && config.demoAccounts.length > 0 && (
+            <div className="mt-1.5 border-t border-line pt-2">
+              <p className="kicker px-3 pb-1">Ganti peran demo</p>
+              <div className="grid grid-cols-2 gap-1 px-1.5 pb-1">
+                {config.demoAccounts.map((acc) => {
+                  const active = user.role === acc.role;
+                  return (
+                    <button
+                      key={acc.role}
+                      type="button"
+                      disabled={switching || active}
+                      onClick={async () => {
+                        setSwitching(true);
+                        try {
+                          const nextUser = await demoSwitch(acc.role);
+                          setOpen(false);
+                          push(`Aktif sebagai ${nextUser.name} (${ROLE_LABEL[nextUser.role]}).`);
+                          if (location.pathname.startsWith('/redaksi/pengguna') && acc.role !== 'SUPER_ADMIN') {
+                            navigate(isStaff(acc.role) ? '/redaksi' : '/akun');
+                          } else if (location.pathname.startsWith('/redaksi') && !isStaff(acc.role)) {
+                            navigate('/akun');
+                          } else {
+                            revalidator.revalidate();
+                          }
+                        } finally {
+                          setSwitching(false);
+                        }
+                      }}
+                      className={cx(
+                        'truncate rounded-lg border px-2 py-1.5 text-left text-xs font-medium transition-colors',
+                        active
+                          ? 'border-ink bg-ink text-on-ink'
+                          : 'border-line bg-alt text-ink-soft hover:border-line-strong hover:text-ink',
+                      )}
+                    >
+                      {ROLE_LABEL[acc.role]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="mt-1.5 border-t border-line pt-1.5">
             <button
               role="menuitem"
@@ -162,6 +209,7 @@ function MenuLink({ to, icon: Icon, children }: { to: string; icon: typeof Bell;
 
 export function Header() {
   const { status, user } = useSession();
+  const config = useAuthConfig();
   const { theme, toggle } = useTheme();
   const unread = useUnread(status === 'authenticated');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -214,9 +262,16 @@ export function Header() {
       )}
     >
       <div className={cx('mx-auto flex h-16 w-full items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8', isAdmin ? 'max-w-none' : 'max-w-[1200px]')}>
-        <Link to="/" aria-label="Sampai Mana — beranda" className="shrink-0 rounded-lg">
-          <Wordmark />
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/" aria-label="Sampai Mana - beranda" className="shrink-0 rounded-lg">
+            <Wordmark />
+          </Link>
+          {config?.demoMode && (
+            <Badge tone="ember" className="hidden sm:inline-flex">
+              Demo
+            </Badge>
+          )}
+        </div>
         <nav
           ref={navRef}
           className="relative ml-4 hidden items-center gap-1 md:flex xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2"

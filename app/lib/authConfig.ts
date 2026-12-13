@@ -1,21 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
 import { publicGet } from './api';
+import type { Role } from './types';
+
+export interface DemoAccount {
+  role: Role;
+  email: string;
+  name: string;
+  title: string;
+  description: string;
+  landingPath: string;
+}
 
 export interface AuthConfig {
   registrationOpen: boolean;
   turnstileSiteKey: string | null;
+  demoMode: boolean;
+  productionUrl: string | null;
+  demoAccounts: DemoAccount[];
 }
+
+const FALLBACK_CONFIG: AuthConfig = {
+  registrationOpen: true,
+  turnstileSiteKey: null,
+  demoMode: false,
+  productionUrl: null,
+  demoAccounts: [],
+};
 
 let cached: Promise<AuthConfig> | null = null;
 
-/** Public sign-up settings from the API. Fetched once per page load; null while loading. */
+/** Public sign-up and demo settings from the API. Fetched once per page load; null while loading. */
 export const loadAuthConfig = () => {
   if (!cached) {
     cached = publicGet<AuthConfig>('/api/auth/config')
-      .then((r) => r.data)
+      .then((r) => ({ ...FALLBACK_CONFIG, ...r.data }))
       .catch(() => {
         cached = null;
-        return { registrationOpen: true, turnstileSiteKey: null };
+        return FALLBACK_CONFIG;
       });
   }
   return cached;

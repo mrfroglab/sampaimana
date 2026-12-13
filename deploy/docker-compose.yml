@@ -40,6 +40,7 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Redaksi}
       SEED_DEMO: ${SEED_DEMO:-false}
+      DEMO_MODE: "false"
     volumes:
       - ./data/uploads:/data/uploads
     networks: [gateway-net]

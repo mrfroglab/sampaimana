@@ -1,0 +1,61 @@
+# Stack Sampai Mana DEMO di server ini: /opt/stacks/apps/sampaimana-demo
+# Terpisah total dari stack produksi (/opt/stacks/apps/sampaimana).
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sampaimana-demo-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sampaimana_demo
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: sampaimana_demo
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sampaimana_demo -d sampaimana_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [gateway-net]
+
+  api:
+    image: ghcr.io/mrfroglab/api-sampaimana:demo
+    container_name: sampaimana-demo-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      DATABASE_URL: postgresql://sampaimana_demo:${DB_PASSWORD}@sampaimana-demo-db:5432/sampaimana_demo?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGIN: ${SITE_URL}
+      PUBLIC_URL: ${SITE_URL}
+      PRODUCTION_URL: ${PRODUCTION_URL:-https://sampaimana.hallojanu.me}
+      TRUST_PROXY: "1"
+      UPLOAD_DIR: /data/uploads
+      REMINDERS_ENABLED: "false"
+      PWNED_CHECK: "false"
+      DEMO_MODE: "true"
+      SEED_DEMO: "true"
+    volumes:
+      - ./data/uploads:/data/uploads
+    networks: [gateway-net]
+
+  web:
+    image: ghcr.io/mrfroglab/sampaimana:demo
+    container_name: sampaimana-demo-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      API_INTERNAL_URL: http://sampaimana-demo-api:5000
+    networks: [gateway-net]
+
+networks:
+  gateway-net:
+    external: true

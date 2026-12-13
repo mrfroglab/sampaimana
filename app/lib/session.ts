@@ -178,6 +178,32 @@ export async function logout() {
   clearSession();
 }
 
+/** One-click role switch when the API runs with DEMO_MODE=true. */
+export async function demoSwitch(role: Role) {
+  const res = await fetch('/api/auth/demo-switch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role }),
+    credentials: 'same-origin',
+  });
+  const body = await parseEnvelope<{ user: User; accessToken: string }>(res);
+  initialised = Promise.resolve(true);
+  applySession(body.data);
+  return body.data.user;
+}
+
+/** Restores the curated real-news dataset when the API runs with DEMO_MODE=true. */
+export async function demoReset() {
+  const res = await fetch('/api/auth/demo-reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+    credentials: 'same-origin',
+  });
+  const body = await parseEnvelope<{ reset: boolean; cases: number }>(res);
+  return body.data;
+}
+
 export const updateUser = (user: User) => setState({ status: 'authenticated', user });
 export const replaceSession = (data: { user: User; accessToken: string }) => applySession(data);
 
